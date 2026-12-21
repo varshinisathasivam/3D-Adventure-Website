@@ -202,22 +202,28 @@ export const DashboardPage: React.FC = () => {
           <div className="glass-panel p-6 lg:col-span-5">
             <h2 className="font-display text-lg font-bold text-white">Recent Activity</h2>
             <div className="mt-4 space-y-3">
-              {activities.slice(0, 6).map((act) => (
-                <div
-                  key={act.id}
-                  className="rounded-xl border border-emerald-400/15 bg-emerald-950/60 p-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <p className="font-display text-xs font-bold text-emerald-100">{act.title}</p>
-                    {act.xpEarned && (
-                      <span className="text-[11px] font-bold text-amber-300">
-                        +{act.xpEarned} XP
-                      </span>
-                    )}
+              {activities.length === 0 ? (
+                <p className="rounded-xl border border-emerald-400/15 bg-emerald-950/60 p-4 text-xs text-emerald-200/70">
+                  No recent activity yet. Complete a mission to start your restoration log!
+                </p>
+              ) : (
+                activities.slice(0, 6).map((act) => (
+                  <div
+                    key={act.id}
+                    className="rounded-xl border border-emerald-400/15 bg-emerald-950/60 p-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="font-display text-xs font-bold text-emerald-100">{act.title}</p>
+                      {act.xpEarned && (
+                        <span className="text-[11px] font-bold text-amber-300">
+                          +{act.xpEarned} XP
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-emerald-200/70">{act.detail}</p>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-emerald-200/70">{act.detail}</p>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>

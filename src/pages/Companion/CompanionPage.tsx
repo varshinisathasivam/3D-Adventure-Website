@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Send, Sparkles, Info, Trash2 } from 'lucide-react';
 import { AppLayout } from '../../components/layout/AppLayout';
 import { KNOWLEDGE_BASE } from '../../data/knowledge/knowledgeBase';
@@ -17,9 +17,14 @@ export const CompanionPage: React.FC = () => {
     {
       id: 'welcome',
       sender: 'companion',
-      text: "Hello Explorer! I'm Verdantia's Local Eco-Guide. Ask me about tree planting, climate change, ocean pollution, wildlife protection, water conservation, renewable energy, or waste management!",
+      text: "Hello Explorer! I'm Verdantia's Local Eco-Guide. Ask me about tree planting, climate change, ocean pollution, wildlife protection, water conservation, renewable energy, waste management, pollinators, green cities, or blue carbon!",
     },
   ]);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length]);
 
   const sendQuestion = (questionText: string) => {
     const trimmed = questionText.trim();
@@ -97,6 +102,7 @@ export const CompanionPage: React.FC = () => {
                   </div>
                 </div>
               ))}
+              <div ref={chatEndRef} />
             </div>
 
             <form onSubmit={handleSubmit} className="mt-4 flex gap-2 border-t border-white/10 pt-4">
@@ -114,6 +120,7 @@ export const CompanionPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                disabled={messages.length <= 1}
                 onClick={() => setMessages((prev) => prev.slice(0, 1))}
                 className="btn-secondary px-3"
                 title="Clear chat history"
@@ -125,7 +132,7 @@ export const CompanionPage: React.FC = () => {
           </div>
 
           {/* Suggested Questions */}
-          <div className="glass-panel p-5 lg:col-span-4">
+          <div className="glass-panel p-5 lg:col-span-4 lg:max-h-[520px] lg:overflow-y-auto">
             <h2 className="font-display text-sm font-bold uppercase tracking-wider text-emerald-300">
               Suggested Topics
             </h2>

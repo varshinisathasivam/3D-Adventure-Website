@@ -89,8 +89,12 @@ export const MissionModal: React.FC<MissionModalProps> = ({ mission, onClose }) 
       role="dialog"
       aria-modal="true"
       aria-labelledby="mission-modal-title"
+      onClick={onClose}
     >
-      <div className="glass-panel relative max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6 sm:p-8">
+      <div
+        className="glass-panel relative max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6 sm:p-8"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -164,6 +168,7 @@ export const MissionModal: React.FC<MissionModalProps> = ({ mission, onClose }) 
                         key={optIdx}
                         type="button"
                         disabled={submitted}
+                        aria-pressed={isSelected}
                         onClick={() => handleSelect(q.id, optIdx)}
                         className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition ${optionStyle}`}
                       >

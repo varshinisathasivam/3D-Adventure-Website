@@ -25,13 +25,12 @@ const FutureCityScene = lazy(() =>
 
 export const WorldPlayPage: React.FC = () => {
   const { worldId } = useParams<{ worldId: string }>();
-  const validId: WorldId =
+  const isValidWorld =
     worldId === 'forest' ||
     worldId === 'ocean' ||
     worldId === 'desert' ||
-    worldId === 'future-city'
-      ? worldId
-      : 'forest';
+    worldId === 'future-city';
+  const validId: WorldId = isValidWorld ? worldId : 'forest';
 
   const world = WORLDS_MAP[validId];
   const missions = getMissionsByWorld(validId);
@@ -39,6 +38,26 @@ export const WorldPlayPage: React.FC = () => {
   const level = useGameStore((s) => s.level);
 
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
+
+  if (!isValidWorld) {
+    return (
+      <AppLayout>
+        <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
+          <div className="glass-panel p-8">
+            <h1 className="font-display text-2xl font-bold text-white">Biome Not Found</h1>
+            <p className="mt-2 text-sm text-emerald-100/75">
+              The world &ldquo;{worldId}&rdquo; does not exist on Verdantia. Choose one of the four
+              living biomes from the World Explorer.
+            </p>
+            <Link to="/explore" className="btn-primary mt-6">
+              <ArrowLeft className="h-4 w-4" />
+              Back to World Explorer
+            </Link>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
 
   const isUnlocked = level >= world.unlockLevel;
   const restoration = getWorldRestorationPercent(validId, completedMissionIds);

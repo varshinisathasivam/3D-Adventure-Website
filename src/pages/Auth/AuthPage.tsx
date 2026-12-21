@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ShieldAlert, Sparkles, UserPlus, LogIn } from 'lucide-react';
 import { AppLayout } from '../../components/layout/AppLayout';
@@ -19,6 +19,15 @@ export const AuthPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const redirectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const validateEmail = (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
 
@@ -52,7 +61,10 @@ export const AuthPage: React.FC = () => {
       setSuccessMsg('Demo account created and saved locally! Redirecting to Avatar Studio...');
     }
 
-    setTimeout(() => navigate('/avatar'), 700);
+    if (redirectTimerRef.current !== null) {
+      window.clearTimeout(redirectTimerRef.current);
+    }
+    redirectTimerRef.current = window.setTimeout(() => navigate('/avatar'), 700);
   };
 
   return (
@@ -103,6 +115,7 @@ export const AuthPage: React.FC = () => {
               onClick={() => {
                 setMode('login');
                 setError(null);
+                setSuccessMsg(null);
               }}
               className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
                 mode === 'login'
@@ -118,6 +131,7 @@ export const AuthPage: React.FC = () => {
               onClick={() => {
                 setMode('register');
                 setError(null);
+                setSuccessMsg(null);
               }}
               className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
                 mode === 'register'

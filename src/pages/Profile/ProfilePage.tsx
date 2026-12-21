@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Check,
@@ -23,15 +23,38 @@ export const ProfilePage: React.FC = () => {
   const logout = useGameStore((s) => s.logout);
 
   const [usernameInput, setUsernameInput] = useState(user.username);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
   const [savedName, setSavedName] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const savedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setUsernameInput(user.username);
+  }, [user.username]);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSaveName = (e: React.FormEvent) => {
     e.preventDefault();
-    if (usernameInput.trim().length < 2) return;
-    updateUsername(usernameInput);
+    const trimmed = usernameInput.trim();
+    if (trimmed.length < 2) {
+      setUsernameError('Explorer username must be at least 2 characters.');
+      setSavedName(false);
+      return;
+    }
+    setUsernameError(null);
+    updateUsername(trimmed);
     setSavedName(true);
-    setTimeout(() => setSavedName(false), 2000);
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = window.setTimeout(() => setSavedName(false), 2000);
   };
 
   return (
@@ -70,6 +93,11 @@ export const ProfilePage: React.FC = () => {
                 Customize Avatar
               </Link>
             </form>
+            {usernameError && (
+              <p role="alert" className="mt-2 text-xs font-medium text-rose-300">
+                {usernameError}
+              </p>
+            )}
           </div>
 
           {/* Performance & Accessibility */}
@@ -93,6 +121,7 @@ export const ProfilePage: React.FC = () => {
                   <button
                     key={q}
                     type="button"
+                    aria-pressed={settings.graphicsQuality === q}
                     onClick={() => updateSettings({ graphicsQuality: q })}
                     className={`rounded-lg px-4 py-1.5 text-xs font-bold capitalize transition ${
                       settings.graphicsQuality === q

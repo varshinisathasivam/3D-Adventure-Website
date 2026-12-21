@@ -111,9 +111,9 @@ export const LeaderboardPage: React.FC = () => {
                     isMe ? 'bg-emerald-500/15 ring-1 ring-inset ring-emerald-400/40' : ''
                   }`}
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                     <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl font-display text-sm font-bold ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-display text-sm font-bold ${
                         entry.rank === 1
                           ? 'bg-amber-400 text-slate-950'
                           : entry.rank === 2
@@ -127,23 +127,23 @@ export const LeaderboardPage: React.FC = () => {
                     </span>
 
                     <span
-                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20"
                       style={{ backgroundColor: entry.avatarColor }}
                     >
                       <User className="h-5 w-5 text-slate-950" />
                     </span>
 
-                    <div>
-                      <p className="font-display text-sm font-bold text-white">
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-bold text-white">
                         {entry.username}
                       </p>
-                      <p className="text-xs text-emerald-200/70 capitalize">
+                      <p className="truncate text-xs text-emerald-200/70 capitalize">
                         Lv.{entry.level} • {entry.characterType} • {entry.missionsCompleted} missions
                       </p>
                     </div>
                   </div>
 
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <p className="font-display text-lg font-bold text-amber-300">{score} XP</p>
                     <p className="text-[10px] uppercase tracking-wider text-emerald-200/60">
                       {period}

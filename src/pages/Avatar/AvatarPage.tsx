@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { OrbitControls } from '@react-three/drei';
 import { Check, Compass, Shuffle, Sparkles } from 'lucide-react';
@@ -41,12 +41,24 @@ export const AvatarPage: React.FC = () => {
 
   const [draft, setDraft] = useState<AvatarConfig>(savedAvatar);
   const [savedToast, setSavedToast] = useState(false);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSave = () => {
     updateAvatar(draft, true);
     playChime(soundEnabled, 'success');
     setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 2500);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => setSavedToast(false), 2500);
   };
 
   const handleRandomize = () => {

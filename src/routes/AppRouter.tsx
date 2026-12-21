@@ -1,5 +1,5 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import React, { Component, Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 const LandingPage = lazy(() =>
   import('../pages/Landing/LandingPage').then((m) => ({ default: m.LandingPage })),
@@ -35,6 +35,49 @@ const ProfilePage = lazy(() =>
   import('../pages/Profile/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
 
+const ScrollToTop: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+};
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class AppErrorBoundary extends Component<{ children: React.ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[#062018] p-6 text-center text-emerald-50">
+          <div className="glass-panel max-w-md p-8">
+            <h1 className="font-display text-2xl font-bold text-white">Something went wrong</h1>
+            <p className="mt-2 text-sm text-emerald-100/80">
+              Verdantia hit an unexpected display error. Reloading usually restores everything cleanly.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="btn-primary mt-6"
+            >
+              Reload Verdantia
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const RouteFallback: React.FC = () => (
   <div className="flex min-h-screen items-center justify-center bg-[#062018] text-emerald-200">
     <div className="flex flex-col items-center gap-3">
@@ -46,23 +89,26 @@ const RouteFallback: React.FC = () => (
 
 export const AppRouter: React.FC = () => {
   return (
-    <BrowserRouter>
-      <Suspense fallback={<RouteFallback />}>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/auth" element={<AuthPage />} />
-          <Route path="/avatar" element={<AvatarPage />} />
-          <Route path="/explore" element={<WorldExplorerPage />} />
-          <Route path="/world/:worldId" element={<WorldPlayPage />} />
-          <Route path="/missions" element={<MissionCenterPage />} />
-          <Route path="/companion" element={<CompanionPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/rewards" element={<RewardsPage />} />
-          <Route path="/leaderboard" element={<LeaderboardPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+    <AppErrorBoundary>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <ScrollToTop />
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/auth" element={<AuthPage />} />
+            <Route path="/avatar" element={<AvatarPage />} />
+            <Route path="/explore" element={<WorldExplorerPage />} />
+            <Route path="/world/:worldId" element={<WorldPlayPage />} />
+            <Route path="/missions" element={<MissionCenterPage />} />
+            <Route path="/companion" element={<CompanionPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/rewards" element={<RewardsPage />} />
+            <Route path="/leaderboard" element={<LeaderboardPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </AppErrorBoundary>
   );
 };

@@ -175,6 +175,34 @@ class VerdantiaBackendTests {
                 .andExpect(jsonPath("$.newlyUnlockedBadges[?(@ == 'forest-guardian')]").isNotEmpty());
     }
 
+    @Test
+    void globalExceptionHandlerReturns400ForMalformedJsonAnd404ForMissingEndpoint() throws Exception {
+        // Malformed JSON on public login endpoint -> 400 with consistent response shape
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{malformed-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Malformed JSON request body."));
+
+        // Authenticated request to unknown route -> 404 via NoResourceFoundException
+        RegisterRequest reg = new RegisterRequest("NotFoundTester", "notfound@verdantia.local", "secret123");
+        MvcResult regRes = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(reg)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String token = objectMapper.readTree(regRes.getResponse().getContentAsString()).get("token").asText();
+
+        mockMvc.perform(get("/api/does-not-exist")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Resource not found."));
+    }
+
     private void submitOk(String token, String missionId, Map<String, Integer> answers) throws Exception {
         mockMvc.perform(post("/api/missions/" + missionId + "/submit")
                         .header("Authorization", "Bearer " + token)

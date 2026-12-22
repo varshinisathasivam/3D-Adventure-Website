@@ -3,6 +3,7 @@ import { CheckCircle2, Sparkles, X, XCircle, AlertTriangle, ArrowRight } from 'l
 import { Mission } from '../../types';
 import { useGameStore } from '../../store/useGameStore';
 import { playChime } from '../../utils/webgl';
+import { api, getStoredToken } from '../../services/api';
 
 interface MissionModalProps {
   mission: Mission | null;
@@ -16,6 +17,7 @@ interface MissionModalProps {
 export const MissionModal: React.FC<MissionModalProps> = ({ mission, onClose }) => {
   const completedMissionIds = useGameStore((s) => s.completedMissionIds);
   const completeMission = useGameStore((s) => s.completeMission);
+  const hydrateFromBackend = useGameStore((s) => s.hydrateFromBackend);
   const soundEnabled = useGameStore((s) => s.settings.soundEnabled);
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -74,6 +76,12 @@ export const MissionModal: React.FC<MissionModalProps> = ({ mission, onClose }) 
     });
     if (outcome.passed) {
       playChime(soundEnabled, outcome.newlyUnlockedBadges.length > 0 ? 'badge' : 'success');
+    }
+    if (getStoredToken()) {
+      void api
+        .submitMission(mission.id, answers)
+        .then(() => hydrateFromBackend())
+        .catch(() => {});
     }
   };
 

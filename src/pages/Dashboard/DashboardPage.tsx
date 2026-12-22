@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Award, CheckCircle2, Compass, Sparkles, TrendingUp, User } from 'lucide-react';
 import { AppLayout } from '../../components/layout/AppLayout';
@@ -6,6 +6,7 @@ import { getWorldRestorationPercent, useGameStore } from '../../store/useGameSto
 import { calculateLevelFromXp, BADGES_DATA } from '../../data/rewards/rewardsData';
 import { WORLDS_DATA } from '../../data/worlds/worldsData';
 import { MISSIONS_DATA } from '../../data/missions/missionsData';
+import { getStoredToken } from '../../services/api';
 
 export const DashboardPage: React.FC = () => {
   const user = useGameStore((s) => s.user);
@@ -14,6 +15,13 @@ export const DashboardPage: React.FC = () => {
   const completedMissionIds = useGameStore((s) => s.completedMissionIds);
   const unlockedBadgeIds = useGameStore((s) => s.unlockedBadgeIds);
   const activities = useGameStore((s) => s.activities);
+  const hydrateFromBackend = useGameStore((s) => s.hydrateFromBackend);
+
+  useEffect(() => {
+    if (getStoredToken()) {
+      void hydrateFromBackend();
+    }
+  }, [hydrateFromBackend]);
 
   const levelInfo = calculateLevelFromXp(xp);
 

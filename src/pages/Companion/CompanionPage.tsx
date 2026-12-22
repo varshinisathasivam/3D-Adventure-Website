@@ -3,6 +3,7 @@ import { Bot, Send, Sparkles, Info, Trash2 } from 'lucide-react';
 import { AppLayout } from '../../components/layout/AppLayout';
 import { KNOWLEDGE_BASE } from '../../data/knowledge/knowledgeBase';
 import { queryLocalCompanion } from '../../services/companionService';
+import { api, getStoredToken } from '../../services/api';
 
 interface ChatMessage {
   id: string;
@@ -26,6 +27,29 @@ export const CompanionPage: React.FC = () => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length]);
 
+  useEffect(() => {
+    if (!getStoredToken()) return;
+    let active = true;
+    api
+      .getCompanionHistory()
+      .then((rows) => {
+        if (!active || rows.length === 0) return;
+        setMessages((prev) => [
+          prev[0],
+          ...rows.map((r) => ({
+            id: `srv-${r.id}`,
+            sender: r.sender,
+            text: r.text,
+            actionTip: r.actionTip,
+          })),
+        ]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const sendQuestion = (questionText: string) => {
     const trimmed = questionText.trim();
     if (!trimmed) return;
@@ -45,6 +69,11 @@ export const CompanionPage: React.FC = () => {
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
     setInput('');
+
+    if (getStoredToken()) {
+      void api.saveCompanionMessage('user', trimmed).catch(() => {});
+      void api.saveCompanionMessage('companion', reply.answer, reply.actionTip).catch(() => {});
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -121,7 +150,12 @@ export const CompanionPage: React.FC = () => {
               <button
                 type="button"
                 disabled={messages.length <= 1}
-                onClick={() => setMessages((prev) => prev.slice(0, 1))}
+                onClick={() => {
+                  setMessages((prev) => prev.slice(0, 1));
+                  if (getStoredToken()) {
+                    void api.clearCompanionHistory().catch(() => {});
+                  }
+                }}
                 className="btn-secondary px-3"
                 title="Clear chat history"
                 aria-label="Clear chat history"

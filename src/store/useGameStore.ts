@@ -10,6 +10,13 @@ import {
 import { MISSIONS_DATA } from '../data/missions/missionsData';
 import { BADGES_DATA, calculateLevelFromXp } from '../data/rewards/rewardsData';
 import { WORLDS_MAP } from '../data/worlds/worldsData';
+import {
+  api,
+  BackendDashboardResponse,
+  getStoredToken,
+  registerUnauthorizedHandler,
+  setStoredToken,
+} from '../services/api';
 
 export interface ToastNotification {
   id: string;
@@ -34,6 +41,8 @@ export interface GameState {
   // Actions
   loginDemo: (email: string, username?: string) => void;
   registerDemo: (username: string, email: string) => void;
+  applyBackendAuth: (token: string, user: { id: number; username: string; email: string; joinedAt: string }) => Promise<void>;
+  hydrateFromBackend: () => Promise<void>;
   logout: () => void;
   updateUsername: (username: string) => void;
   updateAvatar: (config: Partial<AvatarConfig>, markSaved?: boolean) => void;
@@ -169,18 +178,74 @@ export const useGameStore = create<GameState>()(
           ],
         })),
 
-      logout: () =>
+      applyBackendAuth: async (token, user) => {
+        setStoredToken(token);
+        set({
+          user: {
+            id: String(user.id),
+            username: user.username,
+            email: user.email,
+            isAuthenticated: true,
+            joinedAt: user.joinedAt,
+          },
+        });
+        await get().hydrateFromBackend();
+      },
+
+      hydrateFromBackend: async () => {
+        if (!getStoredToken()) return;
+        try {
+          const data: BackendDashboardResponse = await api.getDashboard();
+          set({
+            user: {
+              id: String(data.user.id),
+              username: data.user.username,
+              email: data.user.email,
+              isAuthenticated: true,
+              joinedAt: data.user.joinedAt,
+            },
+            avatar: data.avatar,
+            avatarSaved: data.avatarSaved,
+            settings: data.settings,
+            xp: data.xp,
+            level: data.level,
+            completedMissionIds: data.completedMissionIds,
+            unlockedBadgeIds: data.unlockedBadgeIds,
+            selectedWorld: data.selectedWorld || 'forest',
+            activities: data.recentActivities.map((a) => ({
+              id: String(a.id),
+              type: a.type,
+              title: a.title,
+              detail: a.detail,
+              xpEarned: a.xpEarned,
+              timestamp: a.timestamp,
+            })),
+          });
+        } catch {
+          // Backend unreachable or token invalid; keep current local state
+        }
+      },
+
+      logout: () => {
+        setStoredToken(null);
+        void api.logout().catch(() => {});
         set((state) => ({
           user: {
             ...state.user,
             isAuthenticated: false,
           },
-        })),
+        }));
+      },
 
-      updateUsername: (username) =>
+      updateUsername: (username) => {
+        const nextName = username.trim() || get().user.username;
         set((state) => ({
-          user: { ...state.user, username: username.trim() || state.user.username },
-        })),
+          user: { ...state.user, username: nextName },
+        }));
+        if (getStoredToken()) {
+          void api.updateProfile(nextName, get().selectedWorld).catch(() => {});
+        }
+      },
 
       updateAvatar: (config, markSaved = true) =>
         set((state) => {
@@ -204,6 +269,10 @@ export const useGameStore = create<GameState>()(
             };
           });
 
+          if (markSaved && getStoredToken()) {
+            void api.updateAvatar(nextAvatar).catch(() => {});
+          }
+
           return {
             avatar: nextAvatar,
             avatarSaved: nextAvatarSaved,
@@ -224,7 +293,12 @@ export const useGameStore = create<GameState>()(
           };
         }),
 
-      setSelectedWorld: (worldId) => set({ selectedWorld: worldId }),
+      setSelectedWorld: (worldId) => {
+        set({ selectedWorld: worldId });
+        if (getStoredToken()) {
+          void api.updateProfile(get().user.username, worldId).catch(() => {});
+        }
+      },
 
       completeMission: (missionId, correctAnswers, totalQuestions) => {
         const state = get();
@@ -349,10 +423,13 @@ export const useGameStore = create<GameState>()(
         };
       },
 
-      updateSettings: (partial) =>
-        set((state) => ({
-          settings: { ...state.settings, ...partial },
-        })),
+      updateSettings: (partial) => {
+        const nextSettings = { ...get().settings, ...partial };
+        set({ settings: nextSettings });
+        if (getStoredToken()) {
+          void api.updateSettings(nextSettings).catch(() => {});
+        }
+      },
 
       dismissNotification: (id) =>
         set((state) => ({
@@ -367,7 +444,10 @@ export const useGameStore = create<GameState>()(
           ].slice(-5),
         })),
 
-      resetProgress: () =>
+      resetProgress: () => {
+        if (getStoredToken()) {
+          void api.resetProgress().catch(() => {});
+        }
         set((state) => ({
           xp: 0,
           level: 1,
@@ -387,10 +467,11 @@ export const useGameStore = create<GameState>()(
               id: `note-reset-${Date.now()}`,
               title: 'Progress Reset',
               description: 'All missions, XP, and badges have been reset.',
-              variant: 'info',
+              variant: 'info' as const,
             },
           ],
-        })),
+        }));
+      },
     }),
     {
       name: 'verdantia-state-v1',
@@ -409,3 +490,18 @@ export const useGameStore = create<GameState>()(
     },
   ),
 );
+
+registerUnauthorizedHandler(() => {
+  useGameStore.setState((state) => ({
+    user: { ...state.user, isAuthenticated: false },
+    notifications: [
+      ...state.notifications,
+      {
+        id: `note-auth-${Date.now()}`,
+        title: 'Session Expired',
+        description: 'Please sign in again to continue syncing with the server.',
+        variant: 'info' as const,
+      },
+    ].slice(-5),
+  }));
+});

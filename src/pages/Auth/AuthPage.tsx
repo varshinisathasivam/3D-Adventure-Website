@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ShieldAlert, Sparkles, UserPlus, LogIn } from 'lucide-react';
 import { AppLayout } from '../../components/layout/AppLayout';
 import { useGameStore } from '../../store/useGameStore';
+import { api, ApiError } from '../../services/api';
 
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate();
   const loginDemo = useGameStore((s) => s.loginDemo);
   const registerDemo = useGameStore((s) => s.registerDemo);
+  const applyBackendAuth = useGameStore((s) => s.applyBackendAuth);
   const user = useGameStore((s) => s.user);
   const logout = useGameStore((s) => s.logout);
 
@@ -17,6 +19,7 @@ export const AuthPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const redirectTimerRef = useRef<number | null>(null);
@@ -31,7 +34,7 @@ export const AuthPage: React.FC = () => {
 
   const validateEmail = (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
@@ -53,18 +56,42 @@ export const AuthPage: React.FC = () => {
       return;
     }
 
-    if (mode === 'login') {
-      loginDemo(email.trim());
-      setSuccessMsg('Signed in to local demo session! Redirecting to Avatar Studio...');
-    } else {
-      registerDemo(username.trim(), email.trim());
-      setSuccessMsg('Demo account created and saved locally! Redirecting to Avatar Studio...');
+    setSubmitting(true);
+    try {
+      const authRes =
+        mode === 'login'
+          ? await api.login(email.trim(), password)
+          : await api.register(username.trim(), email.trim(), password);
+      await applyBackendAuth(authRes.token, authRes.user);
+      setSuccessMsg(
+        mode === 'login'
+          ? 'Signed in! Synced with Verdantia backend. Redirecting to Avatar Studio...'
+          : 'Account created in MySQL! Redirecting to Avatar Studio...',
+      );
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+      redirectTimerRef.current = window.setTimeout(() => navigate('/avatar'), 700);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        // Backend server is offline: gracefully continue in local demo mode
+        if (mode === 'login') {
+          loginDemo(email.trim());
+          setSuccessMsg('Backend offline — signed in using local demo mode. Redirecting...');
+        } else {
+          registerDemo(username.trim(), email.trim());
+          setSuccessMsg('Backend offline — demo profile saved locally. Redirecting...');
+        }
+        if (redirectTimerRef.current !== null) {
+          window.clearTimeout(redirectTimerRef.current);
+        }
+        redirectTimerRef.current = window.setTimeout(() => navigate('/avatar'), 700);
+      }
+    } finally {
+      setSubmitting(false);
     }
-
-    if (redirectTimerRef.current !== null) {
-      window.clearTimeout(redirectTimerRef.current);
-    }
-    redirectTimerRef.current = window.setTimeout(() => navigate('/avatar'), 700);
   };
 
   return (
@@ -87,9 +114,9 @@ export const AuthPage: React.FC = () => {
           <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-sky-400/25 bg-sky-500/10 p-3 text-xs text-sky-200">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
             <span>
-              <strong>Frontend Demo Auth:</strong> Credentials are validated locally and stored in
-              your browser&apos;s <code>localStorage</code>. This is demonstration functionality
-              only, not production server authentication.
+              <strong>Local Full-Stack Auth:</strong> Uses your local Spring Boot + MySQL 8 backend
+              with BCrypt &amp; JWT. If the backend server is offline, it falls back to local demo
+              mode in <code>localStorage</code>.
             </span>
           </div>
 
@@ -227,8 +254,12 @@ export const AuthPage: React.FC = () => {
               </div>
             )}
 
-            <button type="submit" className="btn-primary w-full">
-              {mode === 'login' ? 'Sign In (Demo)' : 'Create Explorer Profile'}
+            <button type="submit" disabled={submitting} className="btn-primary w-full">
+              {submitting
+                ? 'Please wait...'
+                : mode === 'login'
+                  ? 'Sign In (Demo)'
+                  : 'Create Explorer Profile'}
             </button>
           </form>
         </div>

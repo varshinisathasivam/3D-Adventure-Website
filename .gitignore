@@ -23,3 +23,10 @@ dist-ssr
 *.sln
 *.sw?
 *.tsbuildinfo
+
+# Backend build artifacts and local secrets
+backend/target/
+.env
+backend/.env
+!.env.example
+!backend/.env.example

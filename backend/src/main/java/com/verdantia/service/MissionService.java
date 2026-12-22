@@ -80,10 +80,31 @@ public class MissionService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Mission has no questions configured.");
         }
 
+        GameProgress progress = progressRepository.findByUserId(user.getId()).orElseGet(() -> {
+            GameProgress gp = new GameProgress();
+            gp.setUser(user);
+            return progressRepository.save(gp);
+        });
+
+        int unlockLevel = mission.getWorld().getUnlockLevel();
+        if (progress.getCurrentLevel() < unlockLevel) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    mission.getWorld().getName() + " unlocks at Level " + unlockLevel + "."
+            );
+        }
+
         int score = 0;
         List<QuestionResultDto> qResults = new ArrayList<>();
         for (MissionQuestion q : questions) {
+            List<String> options = parseOptions(q.getOptionsJson());
             Integer chosen = req.answers().get(q.getId());
+            if (chosen != null && (chosen < 0 || chosen >= options.size())) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid answer option index for question: " + q.getId()
+                );
+            }
             boolean correct = chosen != null && chosen == q.getCorrectIndex();
             if (correct) score++;
             qResults.add(new QuestionResultDto(q.getId(), correct, q.getCorrectIndex(), q.getExplanation()));
@@ -92,12 +113,6 @@ public class MissionService {
         int required = (int) Math.ceil(questions.size() * 0.6);
         boolean passed = score >= required;
         boolean alreadyCompleted = userMissionRepository.existsByUserIdAndMissionId(user.getId(), missionId);
-
-        GameProgress progress = progressRepository.findByUserId(user.getId()).orElseGet(() -> {
-            GameProgress gp = new GameProgress();
-            gp.setUser(user);
-            return progressRepository.save(gp);
-        });
 
         if (!passed || alreadyCompleted) {
             return new MissionSubmitResponse(
@@ -144,8 +159,9 @@ public class MissionService {
                     "New planetary milestones unlocked.", null));
         }
 
-        List<String> newBadges = rewardService.evaluateAndGrantBadges(user);
+        // Evaluate rewards BEFORE badges so reward bonus XP counts toward XP badges (e.g., xp-500).
         List<String> newRewards = rewardService.evaluateAndGrantRewards(user);
+        List<String> newBadges = rewardService.evaluateAndGrantBadges(user);
 
         GameProgress refreshed = progressRepository.findByUserId(user.getId()).orElse(progress);
         return new MissionSubmitResponse(

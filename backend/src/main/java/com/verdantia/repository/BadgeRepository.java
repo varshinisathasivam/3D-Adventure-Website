@@ -1,0 +1,7 @@
+package com.verdantia.repository;
+
+import com.verdantia.entity.Badge;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface BadgeRepository extends JpaRepository<Badge, String> {
+}

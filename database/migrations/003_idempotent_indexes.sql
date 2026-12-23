@@ -29,3 +29,13 @@ BEGIN
     END IF;
 END$$
 DELIMITER ;
+
+CALL ensure_index_exists('leaderboard', 'idx_leaderboard_overall_xp', '(overall_xp DESC)');
+CALL ensure_index_exists('leaderboard', 'idx_leaderboard_weekly_xp', '(weekly_xp DESC)');
+CALL ensure_index_exists('missions', 'idx_missions_world_difficulty', '(world_id, difficulty)');
+CALL ensure_index_exists('activity_logs', 'idx_activity_user_created', '(user_id, created_at DESC)');
+CALL ensure_index_exists('companion_messages', 'idx_companion_user_created', '(user_id, created_at ASC)');
+CALL ensure_index_exists('mission_questions', 'idx_questions_mission_order', '(mission_id, question_order ASC)');
+CALL ensure_index_exists('user_missions', 'idx_um_user_completed', '(user_id, completed_at DESC)');
+
+DROP PROCEDURE IF EXISTS ensure_index_exists;

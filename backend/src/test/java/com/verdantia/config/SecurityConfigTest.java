@@ -59,11 +59,11 @@ class SecurityConfigTest {
 
     @Test
     void protectedEndpointRejectsMissingAndInvalidBearerTokensWith401Json() throws Exception {
-        mockMvc.perform(get("/api/dashboard"))
+        mockMvc.perform(get("/api/dashboard/__probe"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
 
-        mockMvc.perform(get("/api/dashboard")
+        mockMvc.perform(get("/api/dashboard/__probe")
                         .header("Authorization", "Bearer invalid.jwt.token"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
@@ -73,7 +73,7 @@ class SecurityConfigTest {
     void protectedEndpointAllowsValidJwtAndEnforcesRoleForAdminRoutes() throws Exception {
         String token = jwtService.generateToken(savedUser.getId(), savedUser.getEmail(), savedUser.getRole());
 
-        mockMvc.perform(get("/api/dashboard")
+        mockMvc.perform(get("/api/dashboard/__probe")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ok").value(true));
@@ -106,7 +106,7 @@ class SecurityConfigTest {
             return Map.of("worlds", "open");
         }
 
-        @GetMapping("/api/dashboard")
+        @GetMapping("/api/dashboard/__probe")
         Map<String, Boolean> dashboard() {
             return Map.of("ok", true);
         }

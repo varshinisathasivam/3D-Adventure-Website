@@ -45,3 +45,29 @@ CREATE TABLE IF NOT EXISTS mission_questions (
   explanation TEXT NOT NULL,
   CONSTRAINT fk_question_mission FOREIGN KEY (mission_id) REFERENCES missions(id) ON DELETE CASCADE
 );
+
+-- 4. user_missions
+CREATE TABLE IF NOT EXISTS user_missions (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  mission_id VARCHAR(40) NOT NULL,
+  score INT NOT NULL,
+  total_questions INT NOT NULL,
+  xp_awarded INT NOT NULL,
+  completed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_user_mission (user_id, mission_id),
+  CONSTRAINT fk_um_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_um_mission FOREIGN KEY (mission_id) REFERENCES missions(id) ON DELETE CASCADE
+);
+
+-- 5. game_progress
+CREATE TABLE IF NOT EXISTS game_progress (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL UNIQUE,
+  total_xp INT NOT NULL DEFAULT 0,
+  current_level INT NOT NULL DEFAULT 1,
+  completed_missions_count INT NOT NULL DEFAULT 0,
+  completed_worlds_count INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_progress_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

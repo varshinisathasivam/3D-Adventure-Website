@@ -53,7 +53,7 @@ class SecurityConfigTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ok"));
 
-        mockMvc.perform(get("/api/worlds"))
+        mockMvc.perform(get("/api/worlds/__probe"))
                 .andExpect(status().isOk());
     }
 
@@ -101,7 +101,7 @@ class SecurityConfigTest {
             return Map.of("status", "ok");
         }
 
-        @GetMapping("/api/worlds")
+        @GetMapping("/api/worlds/__probe")
         Map<String, String> worlds() {
             return Map.of("worlds", "open");
         }

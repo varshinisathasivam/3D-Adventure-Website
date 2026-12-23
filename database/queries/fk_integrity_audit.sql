@@ -40,3 +40,29 @@ SELECT 'companion_messages' AS source_table, cm.id, cm.user_id
 FROM companion_messages cm
 LEFT JOIN users u ON u.id = cm.user_id
 WHERE u.id IS NULL;
+
+-- 2. World, mission, badge, and reward reference integrity
+SELECT 'missions' AS source_table, m.id, m.world_id AS missing_parent
+FROM missions m
+LEFT JOIN worlds w ON w.id = m.world_id
+WHERE w.id IS NULL;
+
+SELECT 'mission_questions' AS source_table, mq.id, mq.mission_id AS missing_parent
+FROM mission_questions mq
+LEFT JOIN missions m ON m.id = mq.mission_id
+WHERE m.id IS NULL;
+
+SELECT 'user_missions' AS source_table, um.id, um.mission_id AS missing_parent
+FROM user_missions um
+LEFT JOIN missions m ON m.id = um.mission_id
+WHERE m.id IS NULL;
+
+SELECT 'user_badges' AS source_table, ub.id, ub.badge_id AS missing_parent
+FROM user_badges ub
+LEFT JOIN badges b ON b.id = ub.badge_id
+WHERE b.id IS NULL;
+
+SELECT 'user_rewards' AS source_table, ur.id, ur.reward_id AS missing_parent
+FROM user_rewards ur
+LEFT JOIN rewards r ON r.id = ur.reward_id
+WHERE r.id IS NULL;

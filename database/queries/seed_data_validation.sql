@@ -19,3 +19,20 @@ FROM (
 ) expected
 LEFT JOIN worlds w ON w.id = expected.expected_id
 WHERE w.id IS NULL;
+
+-- 3. Verify 5 missions per world (20 total) and 27 quiz questions
+SELECT world_id, COUNT(*) AS mission_count
+FROM missions
+GROUP BY world_id
+HAVING COUNT(*) <> 5;
+
+SELECT 'missions_count_ok' AS check_name, COUNT(*) = 20 AS passed, COUNT(*) AS actual_count FROM missions;
+SELECT 'questions_count_ok' AS check_name, COUNT(*) = 27 AS passed, COUNT(*) AS actual_count FROM mission_questions;
+
+-- 4. Validate JSON options array and correct_index bounds (MySQL 8 JSON functions)
+SELECT id, mission_id, correct_index, options_json
+FROM mission_questions
+WHERE JSON_VALID(options_json) = 0
+   OR JSON_LENGTH(options_json) < 2
+   OR correct_index < 0
+   OR correct_index >= JSON_LENGTH(options_json);

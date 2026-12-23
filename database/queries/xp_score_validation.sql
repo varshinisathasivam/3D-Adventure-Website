@@ -28,3 +28,15 @@ SELECT user_id, total_xp, current_level,
        END AS expected_level
 FROM game_progress
 HAVING current_level <> expected_level;
+
+-- 3. Leaderboard vs GameProgress XP & mission count parity
+SELECT gp.user_id,
+       gp.total_xp AS progress_xp,
+       lb.overall_xp AS leaderboard_xp,
+       gp.completed_missions_count AS progress_missions,
+       lb.missions_completed AS leaderboard_missions
+FROM game_progress gp
+JOIN leaderboard lb ON lb.user_id = gp.user_id
+WHERE gp.total_xp <> lb.overall_xp
+   OR gp.current_level <> lb.level
+   OR gp.completed_missions_count <> lb.missions_completed;

@@ -39,6 +39,8 @@ public final class MissionDtos {
             int totalXp,
             int level,
             boolean leveledUp,
+            List<String> newlyUnlockedBadges,
+            List<String> newlyEarnedRewards,
             List<QuestionResultDto> questionResults
     ) {}
 }

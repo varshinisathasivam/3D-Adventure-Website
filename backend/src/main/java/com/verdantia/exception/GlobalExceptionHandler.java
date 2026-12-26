@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
@@ -31,6 +32,18 @@ public class GlobalExceptionHandler {
             log.warn("API exception [{}]: {}", ex.getStatus().value(), ex.getMessage());
         }
         return build(ex.getStatus(), ex.getMessage());
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException ex) {
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        String msg = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
+        if (status.is5xxServerError()) {
+            log.error("ResponseStatusException [{}]: {}", status.value(), msg, ex);
+        } else {
+            log.warn("ResponseStatusException [{}]: {}", status.value(), msg);
+        }
+        return build(status, msg);
     }
 
     @ExceptionHandler(BadCredentialsException.class)

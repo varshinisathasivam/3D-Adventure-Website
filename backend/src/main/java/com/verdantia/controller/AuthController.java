@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api")
 public class AuthController {
 
     private final AuthService authService;
@@ -20,22 +20,27 @@ public class AuthController {
         this.authService = authService;
     }
 
-    @PostMapping("/register")
+    @GetMapping("/health")
+    public Map<String, String> health() {
+        return Map.of("status", "ok", "service", "verdantia-backend");
+    }
+
+    @PostMapping("/auth/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(req));
     }
 
-    @PostMapping("/login")
+    @PostMapping("/auth/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest req) {
         return authService.login(req);
     }
 
-    @PostMapping("/logout")
+    @PostMapping("/auth/logout")
     public Map<String, String> logout() {
         return Map.of("message", "Logged out successfully.");
     }
 
-    @GetMapping("/me")
+    @GetMapping("/auth/me")
     public AuthUserDto me(Authentication auth) {
         return authService.getCurrentUser(auth.getName());
     }

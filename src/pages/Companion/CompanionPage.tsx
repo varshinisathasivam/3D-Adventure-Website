@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Send, Sparkles, Info, Trash2 } from 'lucide-react';
 import { AppLayout } from '../../components/layout/AppLayout';
 import { KNOWLEDGE_BASE } from '../../data/knowledge/knowledgeBase';
+import { apiClient } from '../../services/apiClient';
 import { queryLocalCompanion } from '../../services/companionService';
+import { useGameStore } from '../../store/useGameStore';
 
 interface ChatMessage {
   id: string;
@@ -11,16 +13,42 @@ interface ChatMessage {
   actionTip?: string;
 }
 
+const WELCOME_MSG: ChatMessage = {
+  id: 'welcome',
+  sender: 'companion',
+  text: "Hello Explorer! I'm Verdantia's Local Eco-Guide. Ask me about tree planting, climate change, ocean pollution, wildlife protection, water conservation, renewable energy, waste management, pollinators, green cities, or blue carbon!",
+};
+
 export const CompanionPage: React.FC = () => {
+  const authMode = useGameStore((s) => s.authMode);
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      sender: 'companion',
-      text: "Hello Explorer! I'm Verdantia's Local Eco-Guide. Ask me about tree planting, climate change, ocean pollution, wildlife protection, water conservation, renewable energy, waste management, pollinators, green cities, or blue carbon!",
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MSG]);
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (authMode !== 'backend') return;
+    let active = true;
+    apiClient
+      .getCompanionHistory()
+      .then((rows) => {
+        if (!active || rows.length === 0) return;
+        setMessages([
+          WELCOME_MSG,
+          ...rows.map((r) => ({
+            id: String(r.id),
+            sender: (r.sender === 'user' ? 'user' : 'companion') as 'user' | 'companion',
+            text: r.text,
+            actionTip: r.actionTip ?? undefined,
+          })),
+        ]);
+      })
+      .catch(() => {
+        // Keep local welcome state if backend is unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, [authMode]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -45,6 +73,13 @@ export const CompanionPage: React.FC = () => {
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
     setInput('');
+
+    if (authMode === 'backend') {
+      void apiClient
+        .saveCompanionMessage('user', trimmed, null)
+        .then(() => apiClient.saveCompanionMessage('assistant', reply.answer, reply.actionTip))
+        .catch(() => {});
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -121,7 +156,12 @@ export const CompanionPage: React.FC = () => {
               <button
                 type="button"
                 disabled={messages.length <= 1}
-                onClick={() => setMessages((prev) => prev.slice(0, 1))}
+                onClick={() => {
+                  setMessages((prev) => prev.slice(0, 1));
+                  if (authMode === 'backend') {
+                    void apiClient.clearCompanionHistory().catch(() => {});
+                  }
+                }}
                 className="btn-secondary px-3"
                 title="Clear chat history"
                 aria-label="Clear chat history"

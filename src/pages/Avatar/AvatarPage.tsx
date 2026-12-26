@@ -36,12 +36,18 @@ const ACCESSORIES: { id: AccessoryType; label: string }[] = [
 export const AvatarPage: React.FC = () => {
   const navigate = useNavigate();
   const savedAvatar = useGameStore((s) => s.avatar);
-  const updateAvatar = useGameStore((s) => s.updateAvatar);
+  const syncAvatar = useGameStore((s) => s.syncAvatar);
   const soundEnabled = useGameStore((s) => s.settings.soundEnabled);
 
   const [draft, setDraft] = useState<AvatarConfig>(savedAvatar);
   const [savedToast, setSavedToast] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setDraft(savedAvatar);
+  }, [savedAvatar]);
 
   useEffect(() => {
     return () => {
@@ -51,14 +57,22 @@ export const AvatarPage: React.FC = () => {
     };
   }, []);
 
-  const handleSave = () => {
-    updateAvatar(draft, true);
-    playChime(soundEnabled, 'success');
-    setSavedToast(true);
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await syncAvatar(draft);
+      playChime(soundEnabled, 'success');
+      setSavedToast(true);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => setSavedToast(false), 2500);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save avatar.');
+    } finally {
+      setSaving(false);
     }
-    toastTimerRef.current = window.setTimeout(() => setSavedToast(false), 2500);
   };
 
   const handleRandomize = () => {
@@ -74,8 +88,13 @@ export const AvatarPage: React.FC = () => {
     playChime(soundEnabled, 'click');
   };
 
-  const handleEnterWorld = () => {
-    updateAvatar(draft, true);
+  const handleEnterWorld = async () => {
+    setSaveError(null);
+    try {
+      await syncAvatar(draft);
+    } catch {
+      // Navigate even if optional backend sync fails
+    }
     navigate('/explore');
   };
 
@@ -143,11 +162,10 @@ export const AvatarPage: React.FC = () => {
                     key={ct.id}
                     type="button"
                     onClick={() => setDraft((d) => ({ ...d, characterType: ct.id }))}
-                    className={`rounded-2xl border p-3.5 text-left transition ${
-                      draft.characterType === ct.id
+                    className={`rounded-2xl border p-3.5 text-left transition ${draft.characterType === ct.id
                         ? 'border-emerald-400 bg-emerald-500/20 text-white'
                         : 'border-emerald-400/20 bg-emerald-950/50 text-emerald-100/80 hover:border-emerald-400/40'
-                    }`}
+                      }`}
                   >
                     <p className="font-display text-sm font-bold">{ct.label}</p>
                     <p className="mt-0.5 text-xs opacity-75">{ct.desc}</p>
@@ -168,11 +186,10 @@ export const AvatarPage: React.FC = () => {
                       type="button"
                       onClick={() => setDraft((d) => ({ ...d, outfitColor: color }))}
                       aria-label={`Select outfit color ${color}`}
-                      className={`h-9 w-9 rounded-full border-2 transition ${
-                        draft.outfitColor === color
+                      className={`h-9 w-9 rounded-full border-2 transition ${draft.outfitColor === color
                           ? 'scale-110 border-white shadow-lg'
                           : 'border-white/20 hover:scale-105'
-                      }`}
+                        }`}
                       style={{ backgroundColor: color }}
                     />
                   ))}
@@ -190,11 +207,10 @@ export const AvatarPage: React.FC = () => {
                       type="button"
                       onClick={() => setDraft((d) => ({ ...d, skinTone: tone }))}
                       aria-label={`Select skin tone ${tone}`}
-                      className={`h-9 w-9 rounded-full border-2 transition ${
-                        draft.skinTone === tone
+                      className={`h-9 w-9 rounded-full border-2 transition ${draft.skinTone === tone
                           ? 'scale-110 border-white shadow-lg'
                           : 'border-white/20 hover:scale-105'
-                      }`}
+                        }`}
                       style={{ backgroundColor: tone }}
                     />
                   ))}
@@ -213,11 +229,10 @@ export const AvatarPage: React.FC = () => {
                       key={hs.id}
                       type="button"
                       onClick={() => setDraft((d) => ({ ...d, hairstyle: hs.id }))}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                        draft.hairstyle === hs.id
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${draft.hairstyle === hs.id
                           ? 'border-teal-400 bg-teal-500/25 text-white'
                           : 'border-emerald-400/20 bg-emerald-950/50 text-emerald-100/80'
-                      }`}
+                        }`}
                     >
                       {hs.label}
                     </button>
@@ -230,9 +245,8 @@ export const AvatarPage: React.FC = () => {
                       type="button"
                       onClick={() => setDraft((d) => ({ ...d, hairColor: hc }))}
                       aria-label={`Select hair color ${hc}`}
-                      className={`h-7 w-7 rounded-full border-2 ${
-                        draft.hairColor === hc ? 'border-white' : 'border-white/20'
-                      }`}
+                      className={`h-7 w-7 rounded-full border-2 ${draft.hairColor === hc ? 'border-white' : 'border-white/20'
+                        }`}
                       style={{ backgroundColor: hc }}
                     />
                   ))}
@@ -249,11 +263,10 @@ export const AvatarPage: React.FC = () => {
                       key={acc.id}
                       type="button"
                       onClick={() => setDraft((d) => ({ ...d, accessory: acc.id }))}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                        draft.accessory === acc.id
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${draft.accessory === acc.id
                           ? 'border-amber-400 bg-amber-500/20 text-amber-100'
                           : 'border-emerald-400/20 bg-emerald-950/50 text-emerald-100/80'
-                      }`}
+                        }`}
                     >
                       {acc.label}
                     </button>
@@ -263,10 +276,12 @@ export const AvatarPage: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-emerald-400/15 pt-5">
-              {savedToast ? (
+              {saveError ? (
+                <span className="text-sm font-medium text-rose-300">{saveError}</span>
+              ) : savedToast ? (
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-300">
                   <Check className="h-4 w-4" />
-                  Avatar configuration saved locally!
+                  Avatar configuration saved!
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-xs text-emerald-200/70">
@@ -276,11 +291,21 @@ export const AvatarPage: React.FC = () => {
               )}
 
               <div className="flex gap-3">
-                <button type="button" onClick={handleSave} className="btn-secondary">
-                  Save Avatar
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="btn-secondary disabled:opacity-60"
+                >
+                  {saving ? 'Saving...' : 'Save Avatar'}
                 </button>
-                <button type="button" onClick={handleEnterWorld} className="btn-primary">
-                  Save & Enter World
+                <button
+                  type="button"
+                  onClick={handleEnterWorld}
+                  disabled={saving}
+                  className="btn-primary disabled:opacity-60"
+                >
+                  {saving ? 'Saving...' : 'Save & Enter World'}
                 </button>
               </div>
             </div>

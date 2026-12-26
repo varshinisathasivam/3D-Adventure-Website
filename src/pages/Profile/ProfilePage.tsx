@@ -17,10 +17,10 @@ import { useGameStore } from '../../store/useGameStore';
 export const ProfilePage: React.FC = () => {
   const user = useGameStore((s) => s.user);
   const settings = useGameStore((s) => s.settings);
-  const updateUsername = useGameStore((s) => s.updateUsername);
-  const updateSettings = useGameStore((s) => s.updateSettings);
-  const resetProgress = useGameStore((s) => s.resetProgress);
-  const logout = useGameStore((s) => s.logout);
+  const syncUsername = useGameStore((s) => s.syncUsername);
+  const syncSettings = useGameStore((s) => s.syncSettings);
+  const resetProgressAsync = useGameStore((s) => s.resetProgressAsync);
+  const logoutUser = useGameStore((s) => s.logoutUser);
 
   const [usernameInput, setUsernameInput] = useState(user.username);
   const [usernameError, setUsernameError] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export const ProfilePage: React.FC = () => {
     };
   }, []);
 
-  const handleSaveName = (e: React.FormEvent) => {
+  const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = usernameInput.trim();
     if (trimmed.length < 2) {
@@ -49,12 +49,17 @@ export const ProfilePage: React.FC = () => {
       return;
     }
     setUsernameError(null);
-    updateUsername(trimmed);
-    setSavedName(true);
-    if (savedTimerRef.current !== null) {
-      window.clearTimeout(savedTimerRef.current);
+    try {
+      await syncUsername(trimmed);
+      setSavedName(true);
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
+      savedTimerRef.current = window.setTimeout(() => setSavedName(false), 2000);
+    } catch (err) {
+      setUsernameError(err instanceof Error ? err.message : 'Unable to update username.');
+      setSavedName(false);
     }
-    savedTimerRef.current = window.setTimeout(() => setSavedName(false), 2000);
   };
 
   return (
@@ -122,7 +127,7 @@ export const ProfilePage: React.FC = () => {
                     key={q}
                     type="button"
                     aria-pressed={settings.graphicsQuality === q}
-                    onClick={() => updateSettings({ graphicsQuality: q })}
+                    onClick={() => void syncSettings({ graphicsQuality: q })}
                     className={`rounded-lg px-4 py-1.5 text-xs font-bold capitalize transition ${
                       settings.graphicsQuality === q
                         ? 'bg-emerald-500 text-slate-950'
@@ -147,7 +152,7 @@ export const ProfilePage: React.FC = () => {
                 type="button"
                 role="switch"
                 aria-checked={settings.reducedMotion}
-                onClick={() => updateSettings({ reducedMotion: !settings.reducedMotion })}
+                onClick={() => void syncSettings({ reducedMotion: !settings.reducedMotion })}
                 className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
                   settings.reducedMotion
                     ? 'bg-emerald-500 text-slate-950'
@@ -177,7 +182,7 @@ export const ProfilePage: React.FC = () => {
                 type="button"
                 role="switch"
                 aria-checked={settings.soundEnabled}
-                onClick={() => updateSettings({ soundEnabled: !settings.soundEnabled })}
+                onClick={() => void syncSettings({ soundEnabled: !settings.soundEnabled })}
                 className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
                   settings.soundEnabled
                     ? 'bg-emerald-500 text-slate-950'
@@ -218,7 +223,7 @@ export const ProfilePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      resetProgress();
+                      void resetProgressAsync();
                       setConfirmReset(false);
                     }}
                     className="rounded-lg bg-rose-500 px-3 py-1 text-xs font-bold text-white"
@@ -238,7 +243,7 @@ export const ProfilePage: React.FC = () => {
               {user.isAuthenticated && (
                 <button
                   type="button"
-                  onClick={logout}
+                  onClick={() => void logoutUser()}
                   className="btn-secondary text-xs"
                 >
                   <LogOut className="h-4 w-4" />

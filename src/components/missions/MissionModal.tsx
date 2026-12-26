@@ -15,11 +15,13 @@ interface MissionModalProps {
  */
 export const MissionModal: React.FC<MissionModalProps> = ({ mission, onClose }) => {
   const completedMissionIds = useGameStore((s) => s.completedMissionIds);
-  const completeMission = useGameStore((s) => s.completeMission);
+  const submitMissionAsync = useGameStore((s) => s.submitMissionAsync);
   const soundEnabled = useGameStore((s) => s.settings.soundEnabled);
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [result, setResult] = useState<{
     passed: boolean;
     alreadyCompleted: boolean;
@@ -31,6 +33,8 @@ export const MissionModal: React.FC<MissionModalProps> = ({ mission, onClose }) 
   useEffect(() => {
     setAnswers({});
     setSubmitted(false);
+    setSubmitting(false);
+    setSubmitError(null);
     setResult(null);
   }, [mission?.id]);
 
@@ -56,24 +60,32 @@ export const MissionModal: React.FC<MissionModalProps> = ({ mission, onClose }) 
     setAnswers((prev) => ({ ...prev, [questionId]: optionIdx }));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     let score = 0;
     for (const q of mission.questions) {
       if (answers[q.id] === q.correctIndex) {
         score += 1;
       }
     }
-    const outcome = completeMission(mission.id, score, mission.questions.length);
-    setSubmitted(true);
-    setResult({
-      passed: outcome.passed,
-      alreadyCompleted: outcome.alreadyCompleted,
-      xpAwarded: outcome.xpAwarded,
-      score,
-      total: mission.questions.length,
-    });
-    if (outcome.passed) {
-      playChime(soundEnabled, outcome.newlyUnlockedBadges.length > 0 ? 'badge' : 'success');
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const outcome = await submitMissionAsync(mission.id, answers, score, mission.questions.length);
+      setSubmitted(true);
+      setResult({
+        passed: outcome.passed,
+        alreadyCompleted: outcome.alreadyCompleted,
+        xpAwarded: outcome.xpAwarded,
+        score,
+        total: mission.questions.length,
+      });
+      if (outcome.passed) {
+        playChime(soundEnabled, outcome.newlyUnlockedBadges.length > 0 ? 'badge' : 'success');
+      }
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to submit mission.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -227,6 +239,12 @@ export const MissionModal: React.FC<MissionModalProps> = ({ mission, onClose }) 
           </div>
         )}
 
+        {submitError && (
+          <div role="alert" className="mt-4 rounded-xl border border-rose-400/40 bg-rose-500/15 px-4 py-2.5 text-xs font-medium text-rose-200">
+            {submitError}
+          </div>
+        )}
+
         <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
           {!submitted ? (
             <>
@@ -235,11 +253,11 @@ export const MissionModal: React.FC<MissionModalProps> = ({ mission, onClose }) 
               </button>
               <button
                 type="button"
-                disabled={!allAnswered}
-                onClick={handleSubmit}
+                disabled={!allAnswered || submitting}
+                onClick={() => void handleSubmit()}
                 className="btn-primary"
               >
-                Validate & Complete
+                {submitting ? 'Validating...' : 'Validate & Complete'}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </>

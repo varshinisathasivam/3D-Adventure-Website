@@ -4,18 +4,30 @@
 
 VERDANTIA is an interactive 3D environmental adventure web application built with React, TypeScript, Three.js / React Three Fiber, Tailwind CSS, GSAP, and Zustand. Players explore four stylized low-poly worlds, complete validated environmental missions, earn XP and badges, customize their 3D avatar, and watch each ecosystem visibly recover.
 
-> **Frontend Phase Note:** This repository currently implements the complete frontend experience using local mock data, custom TypeScript logic, and `localStorage` persistence. Backend services (Java/Spring Boot/MySQL) are intentionally deferred.
+> **Full-Stack Architecture:** VERDANTIA combines the React + Three.js 3D frontend with a **Java 17 + Spring Boot 3.3.5** REST API backend (`backend/`) and **MySQL 8** database (`database/`), secured with JWT authentication (`Authorization: Bearer <token>`). When the backend is unreachable, the frontend explicitly offers an offline demo mode fallback.
 
 ## Tech Stack
 
-- **Framework:** React 18 + TypeScript + Vite
-- **3D Engine:** Three.js + React Three Fiber (`@react-three/fiber`) + Drei (`@react-three/drei`)
-- **Styling & Motion:** Tailwind CSS + GSAP
-- **Routing & State:** React Router v6 + Zustand (with `persist` middleware)
-- **Icons:** Lucide React
-- **Testing:** Vitest + React Testing Library + jsdom
+- **Frontend:** React 18, TypeScript, Vite, Three.js / React Three Fiber (`@react-three/fiber`) + Drei (`@react-three/drei`), Tailwind CSS, GSAP, React Router v6, Zustand, Lucide React
+- **Backend:** Java 17, Spring Boot 3.3.5, Spring Data JPA, Spring Security + JWT (`jjwt`), Maven (`backend/`)
+- **Database:** MySQL 8 (`database/` schemas, idempotent migrations, seed scripts, and health/integrity checks)
+- **Testing:** Vitest + React Testing Library (`jsdom`) and JUnit 5 + Spring Boot Test + MockMvc (`H2` test profile)
 
 ## Quick Start
+
+### 1. Database (MySQL 8)
+Create `verdantia_db` and apply the schema, migrations, and seed scripts in `database/` (see [docs/DATABASE_DOCUMENTATION.md](./docs/DATABASE_DOCUMENTATION.md)).
+
+### 2. Backend (Spring Boot)
+Configure `JWT_SECRET` (at least 32 characters) and MySQL credentials via environment variables (see `backend/.env.example`), then run:
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+### 3. Frontend (Vite)
+Copy `.env.example` to `.env` if needed (`VITE_API_BASE_URL=http://localhost:8080/api`), then run:
 
 ```bash
 npm install

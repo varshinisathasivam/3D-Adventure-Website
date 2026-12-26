@@ -2,6 +2,7 @@
 
 ```text
 3D-Adventure/
+├── .env.example
 ├── index.html
 ├── package.json
 ├── package-lock.json
@@ -11,6 +12,9 @@
 ├── tsconfig.node.json
 ├── vite.config.ts
 ├── eslint.config.js
+├── backend/                     # Java 17 + Spring Boot 3.3.5 REST API & JUnit tests
+├── database/                    # MySQL 8 schema, idempotent migrations, seeds & audit SQL
+├── docs/                        # Database & MySQL troubleshooting documentation
 └── src/
     ├── App.tsx
     ├── main.tsx
@@ -19,10 +23,11 @@
     ├── styles/
     │   └── index.css                # Tailwind layers, glass utilities, reduced-motion rules
     ├── store/
-    │   └── useGameStore.ts          # Centralized Zustand store + localStorage persistence
+    │   └── useGameStore.ts          # Centralized Zustand store + backend API sync
     ├── utils/
     │   └── webgl.ts                 # WebGL capability check + Web Audio chimes
     ├── services/
+    │   ├── apiClient.ts             # Typed REST client + JWT token & 401 handling
     │   └── companionService.ts      # Local keyword-based Eco-Guide matcher
     ├── data/
     │   ├── worlds/worldsData.ts     # 4 biomes metadata & unlock levels
@@ -68,6 +73,7 @@
     │   └── AppRouter.tsx            # Lazy-loaded routes
     └── test/
         ├── setup.ts
+        ├── apiIntegration.test.ts
         ├── gameStore.test.ts
         ├── companion.test.ts
         └── ui.test.tsx

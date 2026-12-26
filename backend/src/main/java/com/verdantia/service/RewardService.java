@@ -69,13 +69,23 @@ public class RewardService {
                 .toList();
     }
 
+    public record EvaluationOutcome(List<String> newlyUnlockedBadges, List<String> newlyEarnedRewards) {}
+
     @Transactional
-    public List<String> evaluateRewardsAndBadges(User user, GameProgress progress) {
+    public EvaluationOutcome evaluateAll(User user, GameProgress progress) {
         List<UserMission> completed = userMissionRepository.findByUserId(user.getId());
         int totalCompleted = completed.size();
 
         Map<String, Long> perWorld = completed.stream()
                 .collect(Collectors.groupingBy(um -> um.getMission().getWorld().getId(), Collectors.counting()));
+
+        int completedWorlds = (int) List.of("forest", "ocean", "desert", "future-city").stream()
+                .filter(w -> perWorld.getOrDefault(w, 0L) >= 5)
+                .count();
+        if (progress.getCompletedWorldsCount() != completedWorlds) {
+            progress.setCompletedWorldsCount(completedWorlds);
+            progressRepository.save(progress);
+        }
 
         List<String> newlyEarnedRewards = new ArrayList<>();
         int bonusXp = 0;
@@ -115,13 +125,31 @@ public class RewardService {
             });
         }
 
-        // Evaluate xp-500 AFTER reward bonus XP is added
-        if (progress.getTotalXp() >= 500 && !userBadgeRepository.existsByUserIdAndBadgeId(user.getId(), "xp-500")) {
-            badgeRepository.findById("xp-500").ifPresent(b -> {
-                userBadgeRepository.save(new UserBadge(user, b));
-                activityRepository.save(new ActivityLog(user, "badge", "Unlocked: " + b.getTitle(), b.getDescription(), null));
-            });
+        List<String> newlyUnlockedBadges = new ArrayList<>();
+        unlockIfQualified(user, "first-step", totalCompleted >= 1, newlyUnlockedBadges);
+        unlockIfQualified(user, "forest-guardian", perWorld.getOrDefault("forest", 0L) >= 5, newlyUnlockedBadges);
+        unlockIfQualified(user, "ocean-protector", perWorld.getOrDefault("ocean", 0L) >= 5, newlyUnlockedBadges);
+        unlockIfQualified(user, "desert-weaver", perWorld.getOrDefault("desert", 0L) >= 5, newlyUnlockedBadges);
+        unlockIfQualified(user, "city-architect", perWorld.getOrDefault("future-city", 0L) >= 5, newlyUnlockedBadges);
+        unlockIfQualified(user, "xp-500", progress.getTotalXp() >= 500, newlyUnlockedBadges);
+        unlockIfQualified(user, "planet-restorer", totalCompleted >= 20, newlyUnlockedBadges);
+
+        return new EvaluationOutcome(newlyUnlockedBadges, newlyEarnedRewards);
+    }
+
+    @Transactional
+    public List<String> evaluateRewardsAndBadges(User user, GameProgress progress) {
+        return evaluateAll(user, progress).newlyEarnedRewards();
+    }
+
+    private void unlockIfQualified(User user, String badgeId, boolean condition, List<String> newlyUnlocked) {
+        if (!condition || userBadgeRepository.existsByUserIdAndBadgeId(user.getId(), badgeId)) {
+            return;
         }
-        return newlyEarnedRewards;
+        badgeRepository.findById(badgeId).ifPresent(b -> {
+            userBadgeRepository.save(new UserBadge(user, b));
+            newlyUnlocked.add(badgeId);
+            activityRepository.save(new ActivityLog(user, "badge", "Unlocked: " + b.getTitle(), b.getDescription(), null));
+        });
     }
 }

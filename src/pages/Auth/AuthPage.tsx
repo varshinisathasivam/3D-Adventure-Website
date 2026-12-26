@@ -2,14 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ShieldAlert, Sparkles, UserPlus, LogIn } from 'lucide-react';
 import { AppLayout } from '../../components/layout/AppLayout';
+import { ApiClientError } from '../../services/apiClient';
 import { useGameStore } from '../../store/useGameStore';
 
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate();
+  const loginUser = useGameStore((s) => s.loginUser);
+  const registerUser = useGameStore((s) => s.registerUser);
   const loginDemo = useGameStore((s) => s.loginDemo);
   const registerDemo = useGameStore((s) => s.registerDemo);
   const user = useGameStore((s) => s.user);
-  const logout = useGameStore((s) => s.logout);
+  const authMode = useGameStore((s) => s.authMode);
+  const logoutUser = useGameStore((s) => s.logoutUser);
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
@@ -19,6 +23,8 @@ export const AuthPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [offlineFallbackReady, setOfflineFallbackReady] = useState(false);
   const redirectTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -31,10 +37,11 @@ export const AuthPage: React.FC = () => {
 
   const validateEmail = (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
+    setOfflineFallbackReady(false);
 
     if (mode === 'register' && username.trim().length < 3) {
       setError('Explorer username must be at least 3 characters.');
@@ -53,14 +60,44 @@ export const AuthPage: React.FC = () => {
       return;
     }
 
+    setSubmitting(true);
+    try {
+      if (mode === 'login') {
+        await loginUser(email.trim(), password);
+        setSuccessMsg('Signed in with VERDANTIA backend! Redirecting to Avatar Studio...');
+      } else {
+        await registerUser(username.trim(), email.trim(), password);
+        setSuccessMsg('Account created and saved in MySQL! Redirecting to Avatar Studio...');
+      }
+
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+      redirectTimerRef.current = window.setTimeout(() => navigate('/avatar'), 700);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.isNetworkError) {
+        setError(err.message);
+        setOfflineFallbackReady(true);
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('Authentication failed. Please try again.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOfflineDemo = () => {
+    setError(null);
+    setOfflineFallbackReady(false);
     if (mode === 'login') {
       loginDemo(email.trim());
-      setSuccessMsg('Signed in to local demo session! Redirecting to Avatar Studio...');
+      setSuccessMsg('Signed in to offline demo session! Redirecting to Avatar Studio...');
     } else {
       registerDemo(username.trim(), email.trim());
-      setSuccessMsg('Demo account created and saved locally! Redirecting to Avatar Studio...');
+      setSuccessMsg('Offline demo account created locally! Redirecting to Avatar Studio...');
     }
-
     if (redirectTimerRef.current !== null) {
       window.clearTimeout(redirectTimerRef.current);
     }
@@ -87,9 +124,9 @@ export const AuthPage: React.FC = () => {
           <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-sky-400/25 bg-sky-500/10 p-3 text-xs text-sky-200">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
             <span>
-              <strong>Frontend Demo Auth:</strong> Credentials are validated locally and stored in
-              your browser&apos;s <code>localStorage</code>. This is demonstration functionality
-              only, not production server authentication.
+              <strong>VERDANTIA Server Auth:</strong> Accounts authenticate against the local
+              Spring Boot &amp; MySQL 8 backend via JWT, with optional offline demo mode if the
+              server is stopped.
             </span>
           </div>
 
@@ -97,10 +134,11 @@ export const AuthPage: React.FC = () => {
             <div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-400/30 bg-emerald-500/15 p-3 text-xs text-emerald-100">
               <span>
                 Currently signed in as <strong>{user.username}</strong> ({user.email})
+                {authMode === 'demo' ? ' • Offline Demo' : ''}
               </span>
               <button
                 type="button"
-                onClick={logout}
+                onClick={() => void logoutUser()}
                 className="font-semibold text-amber-300 underline hover:text-amber-200"
               >
                 Logout
@@ -227,9 +265,23 @@ export const AuthPage: React.FC = () => {
               </div>
             )}
 
-            <button type="submit" className="btn-primary w-full">
-              {mode === 'login' ? 'Sign In (Demo)' : 'Create Explorer Profile'}
+            <button type="submit" disabled={submitting} className="btn-primary w-full">
+              {submitting
+                ? 'Connecting...'
+                : mode === 'login'
+                  ? 'Sign In'
+                  : 'Create Explorer Profile'}
             </button>
+
+            {offlineFallbackReady && (
+              <button
+                type="button"
+                onClick={handleOfflineDemo}
+                className="btn-secondary w-full text-xs"
+              >
+                Continue in Offline Demo Mode
+              </button>
+            )}
           </form>
         </div>
       </div>

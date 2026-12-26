@@ -10,6 +10,13 @@ import {
 import { MISSIONS_DATA } from '../data/missions/missionsData';
 import { BADGES_DATA, calculateLevelFromXp } from '../data/rewards/rewardsData';
 import { WORLDS_MAP } from '../data/worlds/worldsData';
+import {
+  apiClient,
+  BackendDashboard,
+  getAuthToken,
+  registerUnauthorizedHandler,
+  setAuthToken,
+} from '../services/apiClient';
 
 export interface ToastNotification {
   id: string;
@@ -20,18 +27,43 @@ export interface ToastNotification {
 
 export interface GameState {
   user: UserProfile;
+  authMode: 'backend' | 'demo' | null;
   avatar: AvatarConfig;
   avatarSaved: boolean;
   xp: number;
   level: number;
   completedMissionIds: string[];
   unlockedBadgeIds: string[];
+  earnedRewardIds: string[];
   activities: ActivityLog[];
   settings: GameSettings;
   notifications: ToastNotification[];
   selectedWorld: WorldId;
+  syncing: boolean;
 
-  // Actions
+  // Backend-integrated async actions
+  hydrateSession: () => Promise<void>;
+  registerUser: (username: string, email: string, password: string) => Promise<void>;
+  loginUser: (email: string, password: string) => Promise<void>;
+  logoutUser: () => Promise<void>;
+  syncUsername: (username: string) => Promise<void>;
+  syncAvatar: (config: Partial<AvatarConfig>) => Promise<void>;
+  syncSettings: (partial: Partial<GameSettings>) => Promise<void>;
+  submitMissionAsync: (
+    missionId: string,
+    answers: Record<string, number>,
+    localCorrect: number,
+    totalQuestions: number,
+  ) => Promise<{
+    passed: boolean;
+    alreadyCompleted: boolean;
+    xpAwarded: number;
+    newlyUnlockedBadges: string[];
+    leveledUp: boolean;
+  }>;
+  resetProgressAsync: () => Promise<void>;
+
+  // Offline/demo synchronous actions
   loginDemo: (email: string, username?: string) => void;
   registerDemo: (username: string, email: string) => void;
   logout: () => void;
@@ -105,16 +137,53 @@ export function getWorldRestorationPercent(worldId: WorldId, completedMissionIds
   return Math.round((done / worldMissions.length) * 100);
 }
 
+function applyDashboardToState(
+  dash: BackendDashboard,
+  avatar: AvatarConfig,
+  settings: GameSettings,
+  joinedAt?: string,
+) {
+  return {
+    user: {
+      id: String(dash.userId),
+      username: dash.username,
+      email: dash.email,
+      isAuthenticated: true,
+      joinedAt: joinedAt ?? new Date().toISOString(),
+    },
+    authMode: 'backend' as const,
+    avatar,
+    avatarSaved: dash.avatarSaved,
+    xp: dash.xp,
+    level: dash.level,
+    completedMissionIds: dash.completedMissionIds,
+    unlockedBadgeIds: dash.unlockedBadgeIds,
+    earnedRewardIds: dash.earnedRewardIds ?? [],
+    activities: dash.recentActivities.map((a) => ({
+      id: String(a.id),
+      type: a.type === 'reward' ? 'badge' : a.type,
+      title: a.title,
+      detail: a.detail,
+      xpEarned: a.xpEarned ?? undefined,
+      timestamp: a.timestamp,
+    })),
+    settings,
+    selectedWorld: dash.selectedWorld || 'forest',
+  };
+}
+
 export const useGameStore = create<GameState>()(
   persist(
     (set, get) => ({
       user: DEFAULT_USER,
+      authMode: null,
       avatar: DEFAULT_AVATAR,
       avatarSaved: false,
       xp: 0,
       level: 1,
       completedMissionIds: [],
       unlockedBadgeIds: [],
+      earnedRewardIds: [],
       activities: [
         {
           id: 'init-1',
@@ -127,9 +196,215 @@ export const useGameStore = create<GameState>()(
       settings: DEFAULT_SETTINGS,
       notifications: [],
       selectedWorld: 'forest',
+      syncing: false,
+
+      hydrateSession: async () => {
+        const token = getAuthToken();
+        if (!token) {
+          if (get().authMode === 'backend') {
+            set({
+              user: DEFAULT_USER,
+              authMode: null,
+              avatar: DEFAULT_AVATAR,
+              avatarSaved: false,
+              xp: 0,
+              level: 1,
+              completedMissionIds: [],
+              unlockedBadgeIds: [],
+              earnedRewardIds: [],
+            });
+          }
+          return;
+        }
+        set({ syncing: true });
+        try {
+          const [dash, avatar, settings] = await Promise.all([
+            apiClient.getDashboard(),
+            apiClient.getAvatar(),
+            apiClient.getSettings(),
+          ]);
+          set({
+            ...applyDashboardToState(dash, avatar, settings, get().user.joinedAt),
+            syncing: false,
+          });
+        } catch {
+          // Keep current state if network is temporarily unreachable; 401 is handled by unauthorized callback
+          set({ syncing: false });
+        }
+      },
+
+      registerUser: async (username, email, password) => {
+        set({ syncing: true });
+        try {
+          const res = await apiClient.register(username.trim(), email.trim(), password);
+          setAuthToken(res.token);
+          const [dash, avatar, settings] = await Promise.all([
+            apiClient.getDashboard(),
+            apiClient.getAvatar(),
+            apiClient.getSettings(),
+          ]);
+          set({
+            ...applyDashboardToState(dash, avatar, settings, res.user.joinedAt),
+            notifications: [],
+            syncing: false,
+          });
+        } catch (err) {
+          set({ syncing: false });
+          throw err;
+        }
+      },
+
+      loginUser: async (email, password) => {
+        set({ syncing: true });
+        try {
+          const res = await apiClient.login(email.trim(), password);
+          setAuthToken(res.token);
+          const [dash, avatar, settings] = await Promise.all([
+            apiClient.getDashboard(),
+            apiClient.getAvatar(),
+            apiClient.getSettings(),
+          ]);
+          set({
+            ...applyDashboardToState(dash, avatar, settings, res.user.joinedAt),
+            notifications: [],
+            syncing: false,
+          });
+        } catch (err) {
+          set({ syncing: false });
+          throw err;
+        }
+      },
+
+      logoutUser: async () => {
+        try {
+          await apiClient.logout();
+        } catch {
+          // Best-effort stateless logout
+        }
+        setAuthToken(null);
+        set({
+          user: DEFAULT_USER,
+          authMode: null,
+          avatar: DEFAULT_AVATAR,
+          avatarSaved: false,
+          xp: 0,
+          level: 1,
+          completedMissionIds: [],
+          unlockedBadgeIds: [],
+          earnedRewardIds: [],
+          activities: [
+            {
+              id: 'init-1',
+              type: 'world',
+              title: 'Arrived on Verdantia',
+              detail: 'Ready to explore Green Forest & Blue Ocean.',
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        });
+      },
+
+      syncUsername: async (username) => {
+        const trimmed = username.trim();
+        if (!trimmed) return;
+        if (get().authMode === 'backend' && getAuthToken()) {
+          const profile = await apiClient.updateProfile(trimmed, null, get().selectedWorld);
+          set((state) => ({
+            user: { ...state.user, username: profile.username },
+          }));
+        } else {
+          get().updateUsername(trimmed);
+        }
+      },
+
+      syncAvatar: async (config) => {
+        const nextAvatar = { ...get().avatar, ...config };
+        if (get().authMode === 'backend' && getAuthToken()) {
+          const saved = await apiClient.updateAvatar(nextAvatar);
+          set({ avatar: saved, avatarSaved: true });
+          await get().hydrateSession();
+        } else {
+          get().updateAvatar(nextAvatar, true);
+        }
+      },
+
+      syncSettings: async (partial) => {
+        const nextSettings = { ...get().settings, ...partial };
+        set({ settings: nextSettings });
+        if (get().authMode === 'backend' && getAuthToken()) {
+          const saved = await apiClient.updateSettings(nextSettings);
+          set({ settings: saved });
+        }
+      },
+
+      submitMissionAsync: async (missionId, answers, localCorrect, totalQuestions) => {
+        if (get().authMode === 'backend' && getAuthToken()) {
+          const res = await apiClient.submitMission(missionId, answers);
+          const mission = MISSIONS_DATA.find((m) => m.id === missionId);
+          const worldName = mission ? WORLDS_MAP[mission.worldId].name : 'Verdantia';
+          const notes: ToastNotification[] = [];
+          if (res.passed && !res.alreadyCompleted) {
+            notes.push({
+              id: `note-xp-${Date.now()}`,
+              title: `Mission Complete! +${res.xpAwarded} XP`,
+              description: `${mission?.title ?? missionId} restored part of ${worldName}.`,
+              variant: 'xp',
+            });
+            if (res.leveledUp) {
+              notes.push({
+                id: `note-lvl-${Date.now() + 1}`,
+                title: `Level Up! Level ${res.level}`,
+                description: 'Check World Explorer for newly unlocked worlds!',
+                variant: 'level',
+              });
+            }
+            res.newlyUnlockedBadges.forEach((bId, idx) => {
+              const badge = BADGES_DATA.find((b) => b.id === bId);
+              notes.push({
+                id: `note-b-${bId}-${Date.now() + idx}`,
+                title: `Badge Unlocked: ${badge?.title ?? bId}`,
+                description: badge?.description ?? '',
+                variant: 'badge',
+              });
+            });
+          }
+          set((state) => ({
+            notifications: [...state.notifications, ...notes].slice(-5),
+          }));
+          await get().hydrateSession();
+          return {
+            passed: res.passed,
+            alreadyCompleted: res.alreadyCompleted,
+            xpAwarded: res.xpAwarded,
+            newlyUnlockedBadges: res.newlyUnlockedBadges,
+            leveledUp: res.leveledUp,
+          };
+        }
+        return get().completeMission(missionId, localCorrect, totalQuestions);
+      },
+
+      resetProgressAsync: async () => {
+        if (get().authMode === 'backend' && getAuthToken()) {
+          const dash = await apiClient.resetProgress();
+          set({
+            ...applyDashboardToState(dash, get().avatar, get().settings, get().user.joinedAt),
+            notifications: [
+              {
+                id: `note-reset-${Date.now()}`,
+                title: 'Progress Reset',
+                description: 'All missions, XP, rewards, and badges have been reset.',
+                variant: 'info',
+              },
+            ],
+          });
+        } else {
+          get().resetProgress();
+        }
+      },
 
       loginDemo: (email, username) =>
         set((state) => ({
+          authMode: 'demo',
           user: {
             ...state.user,
             email,
@@ -150,6 +425,7 @@ export const useGameStore = create<GameState>()(
 
       registerDemo: (username, email) =>
         set((state) => ({
+          authMode: 'demo',
           user: {
             id: `user-${Date.now()}`,
             username: username.trim(),
@@ -169,13 +445,16 @@ export const useGameStore = create<GameState>()(
           ],
         })),
 
-      logout: () =>
+      logout: () => {
+        setAuthToken(null);
         set((state) => ({
+          authMode: null,
           user: {
             ...state.user,
             isAuthenticated: false,
           },
-        })),
+        }));
+      },
 
       updateUsername: (username) =>
         set((state) => ({
@@ -396,12 +675,14 @@ export const useGameStore = create<GameState>()(
       name: 'verdantia-state-v1',
       partialize: (state) => ({
         user: state.user,
+        authMode: state.authMode,
         avatar: state.avatar,
         avatarSaved: state.avatarSaved,
         xp: state.xp,
         level: state.level,
         completedMissionIds: state.completedMissionIds,
         unlockedBadgeIds: state.unlockedBadgeIds,
+        earnedRewardIds: state.earnedRewardIds,
         activities: state.activities,
         settings: state.settings,
         selectedWorld: state.selectedWorld,
@@ -409,3 +690,25 @@ export const useGameStore = create<GameState>()(
     },
   ),
 );
+
+registerUnauthorizedHandler(() => {
+  useGameStore.setState({
+    user: DEFAULT_USER,
+    authMode: null,
+    avatar: DEFAULT_AVATAR,
+    avatarSaved: false,
+    xp: 0,
+    level: 1,
+    completedMissionIds: [],
+    unlockedBadgeIds: [],
+    earnedRewardIds: [],
+    notifications: [
+      {
+        id: `note-auth-${Date.now()}`,
+        title: 'Session Expired',
+        description: 'Your sign-in session expired. Please sign in again.',
+        variant: 'info',
+      },
+    ],
+  });
+});

@@ -1,19 +1,53 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Trophy, User, Info } from 'lucide-react';
 import { AppLayout } from '../../components/layout/AppLayout';
 import { DEMO_LEADERBOARD_USERS } from '../../data/leaderboard/leaderboardData';
+import { apiClient, BackendLeaderboardEntry } from '../../services/apiClient';
 import { useGameStore } from '../../store/useGameStore';
 import { LeaderboardEntry } from '../../types';
 
 export const LeaderboardPage: React.FC = () => {
   const [period, setPeriod] = useState<'weekly' | 'overall'>('overall');
+  const [backendEntries, setBackendEntries] = useState<BackendLeaderboardEntry[] | null>(null);
   const user = useGameStore((s) => s.user);
   const avatar = useGameStore((s) => s.avatar);
   const xp = useGameStore((s) => s.xp);
   const level = useGameStore((s) => s.level);
   const completedMissionIds = useGameStore((s) => s.completedMissionIds);
 
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .getLeaderboard(period)
+      .then((rows) => {
+        if (active && Array.isArray(rows) && rows.length > 0) {
+          setBackendEntries(rows);
+        }
+      })
+      .catch(() => {
+        if (active) setBackendEntries(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [period]);
+
   const rankedEntries = useMemo(() => {
+    if (backendEntries && backendEntries.length > 0) {
+      return backendEntries.map((row) => ({
+        id: String(row.userId),
+        rank: row.rank,
+        username: row.isCurrentUser ? `${row.username} (You)` : row.username,
+        avatarColor: row.avatarColor,
+        characterType: row.characterType,
+        level: row.level,
+        weeklyXp: row.weeklyXp,
+        overallXp: row.overallXp,
+        missionsCompleted: row.missionsCompleted,
+        isDemoUser: !row.isCurrentUser,
+      }));
+    }
+
     const currentPlayer: Omit<LeaderboardEntry, 'rank'> = {
       id: 'current-player',
       username: `${user.username} (You)`,
@@ -34,7 +68,7 @@ export const LeaderboardPage: React.FC = () => {
       ...entry,
       rank: idx + 1,
     }));
-  }, [period, user.username, avatar, xp, level, completedMissionIds.length]);
+  }, [backendEntries, period, user.username, avatar, xp, level, completedMissionIds.length]);
 
   const myEntry = rankedEntries.find((e) => !e.isDemoUser);
   const aboveEntry = myEntry && myEntry.rank > 1 ? rankedEntries[myEntry.rank - 2] : null;

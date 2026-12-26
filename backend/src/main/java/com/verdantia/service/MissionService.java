@@ -24,6 +24,7 @@ public class MissionService {
     private final LeaderboardRepository leaderboardRepository;
     private final ActivityLogRepository activityRepository;
     private final UserRepository userRepository;
+    private final RewardService rewardService;
     private final ObjectMapper objectMapper;
 
     public MissionService(MissionRepository missionRepository,
@@ -33,6 +34,7 @@ public class MissionService {
                           LeaderboardRepository leaderboardRepository,
                           ActivityLogRepository activityRepository,
                           UserRepository userRepository,
+                          RewardService rewardService,
                           ObjectMapper objectMapper) {
         this.missionRepository = missionRepository;
         this.questionRepository = questionRepository;
@@ -41,6 +43,7 @@ public class MissionService {
         this.leaderboardRepository = leaderboardRepository;
         this.activityRepository = activityRepository;
         this.userRepository = userRepository;
+        this.rewardService = rewardService;
         this.objectMapper = objectMapper;
     }
 
@@ -108,6 +111,8 @@ public class MissionService {
 
         int xpAwarded = 0;
         int prevLevel = progress.getCurrentLevel();
+        List<String> newlyUnlockedBadges = List.of();
+        List<String> newlyEarnedRewards = List.of();
 
         if (passed && !alreadyCompleted) {
             xpAwarded = mission.getXpReward();
@@ -130,6 +135,10 @@ public class MissionService {
 
             activityRepository.save(new ActivityLog(user, "mission", "Completed: " + mission.getTitle(),
                     mission.getWorld().getName() + " (" + score + "/" + totalQuestions + " correct)", xpAwarded));
+
+            RewardService.EvaluationOutcome outcome = rewardService.evaluateAll(user, progress);
+            newlyUnlockedBadges = outcome.newlyUnlockedBadges();
+            newlyEarnedRewards = outcome.newlyEarnedRewards();
         }
 
         return new MissionSubmitResponse(
@@ -141,6 +150,8 @@ public class MissionService {
                 progress.getTotalXp(),
                 progress.getCurrentLevel(),
                 progress.getCurrentLevel() > prevLevel,
+                newlyUnlockedBadges,
+                newlyEarnedRewards,
                 results
         );
     }

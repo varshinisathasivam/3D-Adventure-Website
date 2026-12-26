@@ -54,7 +54,7 @@ class WorldControllerTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.unlocked").value(true))
-                .andExpect(jsonPath("$.restorationPercent").value(50))
+                .andExpect(jsonPath("$.restorationPercent").value(20))
                 .andExpect(jsonPath("$.completedMissions").value(1));
 
         mockMvc.perform(get("/api/worlds/desert")

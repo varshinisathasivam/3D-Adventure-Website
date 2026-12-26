@@ -96,11 +96,6 @@ class SecurityConfigTest {
 
     @RestController
     static class ProbeController {
-        @GetMapping("/api/health")
-        Map<String, String> health() {
-            return Map.of("status", "ok");
-        }
-
         @GetMapping("/api/worlds/__probe")
         Map<String, String> worlds() {
             return Map.of("worlds", "open");

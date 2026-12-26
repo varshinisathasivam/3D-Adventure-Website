@@ -33,7 +33,7 @@ describe('Verdantia UI Pages', () => {
         <AuthPage />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Sign In \(Demo\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }));
     expect(screen.getByRole('alert')).toHaveTextContent(/valid email/i);
 
     fireEvent.change(screen.getByLabelText(/Email Address/i), {
@@ -42,7 +42,7 @@ describe('Verdantia UI Pages', () => {
     fireEvent.change(screen.getByLabelText(/^Password$/i), {
       target: { value: '123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Sign In \(Demo\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }));
     expect(screen.getByRole('alert')).toHaveTextContent(/at least 6 characters/i);
   });
 

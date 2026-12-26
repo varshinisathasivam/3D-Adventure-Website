@@ -2,12 +2,12 @@
 
 ## Architecture & State Management
 
-All persistent state lives in `src/store/useGameStore.ts` using Zustand with `persist` (`verdantia-state-v1` in `localStorage`).
+All frontend state lives in `src/store/useGameStore.ts` (Zustand) backed by the Spring Boot REST API (`src/services/apiClient.ts`) when authenticated against the backend (`authMode === 'backend'`). JWT tokens are stored under `verdantia-auth-token` in `localStorage`, and `hydrateSession()` restores the active session on startup or safely clears expired/invalid tokens on `401 Unauthorized`.
 
 ### Key Integrity Rules
-- **No Duplicate XP:** `completeMission` checks `completedMissionIds` before awarding XP. Replaying a mission works for practice without inflating XP.
+- **No Duplicate XP:** Both `MissionService` on the backend and `completeMission` in the store check `completedMissionIds` before awarding XP. Replaying a mission works for practice without inflating XP.
 - **Answer Validation:** Missions require at least 60% correct answers (`Math.ceil(totalQuestions * 0.6)`) before marking complete or awarding XP.
-- **Automatic Progression:** Completing missions recalculates `level` via `calculateLevelFromXp` and evaluates all 8 badges in `evaluateBadges`.
+- **Automatic Progression:** Completing missions recalculates `level` via `LevelCalculator` / `calculateLevelFromXp`, awards milestone rewards, and evaluates all 8 badges (`RewardService.evaluateAll` / `evaluateBadges`) in order so reward bonus XP counts toward `xp-500`.
 
 ## Adding a New Mission
 1. Add the mission object to `MISSIONS_DATA` in `src/data/missions/missionsData.ts` with unique `id`, `worldId`, `coordinates`, and `questions`.

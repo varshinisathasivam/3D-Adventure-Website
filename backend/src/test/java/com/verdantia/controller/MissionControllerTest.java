@@ -73,21 +73,24 @@ class MissionControllerTest {
                         .content("{\"answers\":{\"f1-q1\":99}}"))
                 .andExpect(status().isBadRequest());
 
-        // First valid pass awards 80 XP
+        // First valid pass awards 80 mission XP + 25 starter reward bonus = 105 XP
         mockMvc.perform(post("/api/missions/forest-1/submit")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"answers\":{\"f1-q1\":0}}"))
+                        .content("{\"answers\":{\"f1-q1\":0,\"f1-q2\":1}}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.passed").value(true))
                 .andExpect(jsonPath("$.alreadyCompleted").value(false))
-                .andExpect(jsonPath("$.xpAwarded").value(80));
+                .andExpect(jsonPath("$.xpAwarded").value(80))
+                .andExpect(jsonPath("$.totalXp").value(105))
+                .andExpect(jsonPath("$.newlyUnlockedBadges[0]").value("first-step"))
+                .andExpect(jsonPath("$.newlyEarnedRewards[0]").value("rew-starter"));
 
         // Repeat submission awards 0 XP
         mockMvc.perform(post("/api/missions/forest-1/submit")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"answers\":{\"f1-q1\":0}}"))
+                        .content("{\"answers\":{\"f1-q1\":0,\"f1-q2\":1}}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.alreadyCompleted").value(true))
                 .andExpect(jsonPath("$.xpAwarded").value(0));

@@ -75,6 +75,6 @@ class RewardControllerTest {
 
         mockMvc.perform(get("/api/badges").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].unlocked").value(true));
+                .andExpect(jsonPath("$[?(@.id=='xp-500')].unlocked").value(true));
     }
 }

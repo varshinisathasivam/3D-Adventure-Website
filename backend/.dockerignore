@@ -1,0 +1,6 @@
+target/
+.env
+.env.*
+*.jar
+*.war
+*.log

@@ -13,7 +13,7 @@ VERDANTIA is an interactive 3D environmental adventure web application built wit
 - **Database:** MySQL 8 (`database/` schemas, idempotent migrations, seed scripts, and health/integrity checks)
 - **Testing:** Vitest + React Testing Library (`jsdom`) and JUnit 5 + Spring Boot Test + MockMvc (`H2` test profile)
 
-## Quick Start
+## Setup & Installation
 
 ### 1. Database (MySQL 8)
 Create `verdantia_db` and apply the schema, migrations, and seed scripts in `database/` (see [docs/DATABASE_DOCUMENTATION.md](./docs/DATABASE_DOCUMENTATION.md)).
